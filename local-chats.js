@@ -1,0 +1,13 @@
+(()=> {
+const dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('chatlens-local-exports',1);req.onupgradeneeded=()=>req.result.createObjectStore('chats',{keyPath:'id'}).createIndex('owner','owner');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+dbPromise.catch(()=>{});
+async function access(mode,operation){const db=await dbPromise;return new Promise((resolve,reject)=>{const tx=db.transaction('chats',mode),req=operation(tx.objectStore('chats'));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error)})}
+window.chatlensSaveChat=async(owner,files)=>{if(owner!==window.chatlensAnalysisOwner())return;const name=prompt('Name this chat on this device',files[0].name);if(!name?.trim())return false;await access('readwrite',s=>s.put({id:crypto.randomUUID(),owner,name:name.trim(),files}));return true};
+window.chatlensHistoryPanel=async(panel,owner)=>{
+const list=document.createElement('div');panel.append(list);
+const active=()=>list.isConnected&&owner===window.chatlensAnalysisOwner();
+try{const chats=await access('readonly',s=>s.index('owner').getAll(owner));if(!active())return;
+list.textContent=chats.length?'Saved on this device':'Your saved chats will appear here. PDFs are in My Reports.';
+for(const chat of chats){const row=document.createElement('div'),label=document.createElement('p');label.textContent=chat.name;row.append(label);list.append(row);
+for(const action of ['Open','Rename','Delete']){const b=document.createElement('button');b.type='button';b.textContent=action;row.append(b);b.onclick=async()=>{if(!active())return;try{if(action==='Open'){if(!document.getElementById('consent').checked){alert('Confirm permission under Analyse your chat, then reopen this saved chat.');document.getElementById('consent').focus();return}const transfer=new DataTransfer();chat.files.forEach(f=>transfer.items.add(f));const input=document.getElementById('file');input.files=transfer.files;document.getElementById('intro').scrollIntoView();input.dispatchEvent(new Event('change'));}else if(action==='Rename'){const name=prompt('New chat name',chat.name);if(name?.trim()){chat.name=name.trim();await access('readwrite',s=>s.put(chat));label.textContent=chat.name}}else if(confirm('Delete this saved chat from this device?')){await access('readwrite',s=>s.delete(chat.id));row.remove()}}catch{alert('This device could not complete that action.')}}}}}catch{if(active())list.textContent='Local chat storage is unavailable in this browser.'}};
+})();
