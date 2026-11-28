@@ -4,20 +4,35 @@ try {
  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.89.0');
  const client=createClient('https://jncvvbaaazwrjklaxzts.supabase.co','sb_publishable_yMW55RrzHiYe9kR-9uG-tQ_Rjccs6nL',{auth:{storage:{getItem(k){return sessionStorage.getItem(k)??localStorage.getItem(k)},setItem(k,v){const persistent=el('remember-login')?.checked||!!localStorage.getItem('chatlens-remember-email');const target=persistent?localStorage:sessionStorage,other=persistent?sessionStorage:localStorage;target.setItem(k,v);other.removeItem(k)},removeItem(k){sessionStorage.removeItem(k);localStorage.removeItem(k)}}}});
  const form=el('account-form'), logout=el('account-logout');const remember=el('remember-login');try{const saved=localStorage.getItem('chatlens-remember-email');if(saved){el('account-email').value=saved;remember.checked=true}}catch{}remember.onchange=()=>{if(!remember.checked)try{localStorage.removeItem('chatlens-remember-email')}catch{}};
+ function passwordProblem(value){
+   if(value.length<6||value.length>8)return 'Use 6–8 characters.';
+   if(!/^[a-z0-9]+$/i.test(value))return 'Use letters and numbers only.';
+   if(!/[a-z]/i.test(value))return 'Add at least one letter.';
+   if(!/[0-9]/.test(value))return 'Add at least one number.';
+   return '';
+ }
  const reset=document.createElement('form');
  reset.hidden=true;
- reset.innerHTML='<label>New password <input type="password" id="new-password" autocomplete="new-password" minlength="8" required></label><label>Confirm new password <input type="password" id="confirm-password" autocomplete="new-password" minlength="8" required></label><button type="submit">Reset password</button>';
+ reset.innerHTML='<p>Use 6–8 characters, including at least one letter and one number.</p><label>New password <input type="password" id="new-password" autocomplete="new-password"  required></label><label>Confirm new password <input type="password" id="confirm-password" autocomplete="new-password"  required></label><button type="submit">Reset password</button>';
  logout.before(reset);
  const forgot=document.createElement('button');
  forgot.type='button';forgot.className='forgot-link';forgot.textContent='Forgot password?';form.append(forgot);
  let recovery=false,planRequest=0;
- function showPlan(session){
-  const target=el('account-plan');if(!target)return;
-  const ticket=++planRequest;target.textContent=session?'Checking account plan…':'';
-  if(!session)return;
-  setTimeout(async()=>{try{const {data,error}=await client.from('entitlements').select('plan').eq('user_id',session.user.id).maybeSingle();if(error)throw error;if(ticket===planRequest)target.textContent=data?.plan==='premium'?'Current plan: Free (paid features locked)':'Current plan: Free';}catch{if(ticket===planRequest)target.textContent='Account plan temporarily unavailable. Please try again later.';}},0);
+ async function showPlan(session){
+ const ticket=++planRequest,target=el('account-plan');target.textContent='';if(!session)return;
+ await client.functions.invoke('chatlens-pack-checkout',{body:{action:'sync'}});
+ const {data,error}=await client.rpc('chatlens_pack_balance');
+ if(ticket===planRequest)target.textContent=error?'Detailed Analysis balance unavailable.':data+' Detailed Analyses remaining';
  }
-
+ window.chatlensBuy=async()=>{
+ const owner=accountUser;if(!owner||recovery)throw Error('Sign in to buy a pack.');
+ const {data,error}=await client.functions.invoke('chatlens-pack-checkout',{body:{action:'buy'}});
+ if(owner!==accountUser||recovery)return;
+ if(error)throw Error('Checkout could not open. Please try again.');
+ if(data.url){const url=new URL(data.url);if(url.protocol!=='https:'||!['rzp.io','rzp.in','razorpay.com','pages.razorpay.com'].includes(url.hostname))throw Error('Checkout address unavailable.');location.assign(url.href);return}
+ if(data.paid){await showPlan({user:{id:owner}});return}
+ throw Error(data.message||'Please try checkout again.');
+ };
  const dashboard=document.createElement('section');
  dashboard.hidden=true;
  dashboard.innerHTML='<label class="account-switch">Dashboard section<select></select></label><div class="account-panel"></div>';
@@ -69,16 +84,17 @@ try {
     const count=readReports().length;
     button('Saved reports ('+count+')',()=>{activeTab='My Reports';drawAccount();});
   }
+  if(activeTab==='Saved chats'){window.chatlensHistoryPanel(panel,accountUser)}
   if(activeTab==='My Reports'){
    p('Reports are saved only when you choose Save to My Reports. New reports are encrypted with a passphrase on this browser, not in the cloud. Older reports may be unencrypted; delete and recreate them if needed. Lost passphrases cannot be recovered.');
    const records=readReports();if(!records.length)p('No saved reports on this device.');
    for(const record of records){p('Report · '+new Date(record.date).toLocaleString());p(record.cipher?'Encrypted report':'Legacy unencrypted report');const owner=accountUser;button('Download PDF',()=>downloadReport(record,owner));button('Delete report',()=>{try{localStorage.setItem(storageKey(),JSON.stringify(readReports().filter(x=>x.id!==record.id)));drawAccount()}catch{p('Unable to delete report.')}});}
   }
   if(activeTab==='Payment History'){
-   p('Sandbox transactions only. No real charges.');const user=accountUser;const loading=p('Loading transactions…');
+   const owner=accountUser;const packs=p('Checking pack purchases…');client.from('chatlens_pack_orders').select('created_at,status').order('created_at',{ascending:false}).then(({data,error})=>{if(owner===accountUser&&packs.isConnected)packs.textContent=error?'Unable to load packs.':data.length?data.map(x=>new Date(x.created_at).toLocaleDateString()+' · ₹299 pack · '+x.status).join(' | '):'No pack purchases yet.'});const user=accountUser;const loading=p('Loading transactions…');
    setTimeout(async()=>{try{const {data,error}=await client.from('chatlens_payments').select('razorpay_order_id,razorpay_payment_id,amount,currency,status,test_mode,created_at').eq('user_id',user).order('created_at',{ascending:false}).limit(100);if(!loading.isConnected||accountUser!==user)return;if(error)throw error;loading.textContent=data.length?'Latest transactions':'No transactions yet.';for(const item of data){p(new Date(item.created_at).toLocaleString()+' · '+item.currency+' '+(item.amount/100).toFixed(2)+' · '+item.status+' · '+(item.test_mode?'TEST':'LIVE'));p(item.razorpay_payment_id||item.razorpay_order_id);}}catch{if(loading.isConnected)loading.textContent='Unable to load transactions. Try again later.';}},0);
   }
-  if(activeTab==='Help & Support'){p('File upload: export WhatsApp without media, accept privacy consent, and choose TXT or ZIP. If ZIP fails, extract it in Files first.');p('PDF: use Download PDF or Share PDF after analysis.');p('Billing: paid plans and checkout are currently disabled.');p('Do not include private chats, passwords or payment secrets in support requests.');
+  if(activeTab==='Help & Support'){p('File upload: export WhatsApp without media, accept privacy consent, and choose TXT or ZIP. If ZIP fails, extract it in Files first.');p('PDF: use Download PDF or Share PDF after analysis.');p('A ₹299 pack includes ten Detailed Analyses. Check your balance in the dashboard.');p('Do not include private chats, passwords or payment secrets in support requests.');
    const user=accountUser;
    const subject=document.createElement('input');subject.placeholder='Subject';subject.maxLength=150;subject.setAttribute('aria-label','Support subject');
    const category=document.createElement('select');category.setAttribute('aria-label','Support category');for(const name of ['general','technical','billing','refund','privacy'])category.add(new Option(name,name));
@@ -97,7 +113,7 @@ try {
  label.append(select);panel.append(label);
  p('Use Forgot password on the sign-in screen to reset your password.');button('Delete all saved reports on this device',()=>{if(confirm('Delete your saved reports from this browser?')){try{localStorage.removeItem(storageKey());drawAccount()}catch{p('Unable to delete reports.')}}});}
  }
- for(const name of ['Overview','My Reports','Beta Feedback','Help & Support','Payment History','Settings','Security']){
+ for(const name of ['Overview','Saved chats','My Reports','Beta Feedback','Help & Support','Payment History','Settings','Security']){
    tabs.add(new Option(name,name));
  }
  tabs.onchange=()=>{activeTab=tabs.value;drawAccount();};
@@ -122,6 +138,7 @@ try {
  reset.addEventListener('submit',async e=>{
   e.preventDefault();
   const p=el('new-password').value;
+  if(passwordProblem(p)){status(passwordProblem(p));return;}
   if(p!==el('confirm-password').value){status('Passwords do not match.');return;}
   const b=reset.querySelector('button');b.disabled=true;
   try{
@@ -162,10 +179,10 @@ try {
  };
  window.chatlensAnalysisOwner=()=>recovery?null:accountUser;
  window.chatlensCanAnalyse=()=>!!accountUser&&!recovery;
- window.chatlensConsumeAnalysis=async()=>{const user=accountUser;if(!user||recovery)throw Error('Sign in to analyse your chat.');const {data,error}=await client.rpc('chatlens_consume_analysis');if(error)throw Error('Unable to verify analysis allowance. Try again later.');if(user!==accountUser||recovery)throw Error('Account changed. Sign in again.');await refreshQuota();if(data===-1)throw Error('Your three free analyses are used. Detailed Analysis is not available yet.');if(!Number.isInteger(data)||data<0||data>2)throw Error('Invalid allowance response.');return data;};
+ window.chatlensFinish=async(kind,key)=>{const {data,error}=await client.rpc('chatlens_finish_report',{p_kind:kind,p_key:key});if(error)throw Error('Could not confirm your allowance. Reopen the same export to retry.');if(!data)throw Error(kind==='free'?'Your three free reports have been used.':'You need a Detailed Analysis credit.');void refreshQuota();if(accountUser)void showPlan({user:{id:accountUser}});};
  function render(session){
   form.hidden=!!session||recovery; logout.hidden=!session||recovery; reset.hidden=!session||!recovery;
-  const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}accountUser=nextUser;window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
+  const nextUser=session?.user?.id||null;if(!accountUser&&nextUser&&!recovery&&!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(()=>dashboard.animate?.([{opacity:0},{opacity:1}],{duration:180}));if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}accountUser=nextUser;window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
   showPlan(recovery?null:session);
   if(recovery&&session){status('Enter and confirm your new password.');return;}
   el('account-email-display').textContent=session?.user?.email||'';
@@ -183,6 +200,7 @@ try {
   const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
   try {
    try{if(remember.checked)localStorage.setItem('chatlens-remember-email',email);else localStorage.removeItem('chatlens-remember-email')}catch{}
+   if(signup&&passwordProblem(password))throw Error(passwordProblem(password));
    const result=signup?await client.auth.signUp({email,password,options:{emailRedirectTo:'https://vespalabs.github.io/ChatLens/'}}):await client.auth.signInWithPassword({email,password});
    if(result.error) throw result.error;
    el('account-password').value='';
