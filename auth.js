@@ -4,9 +4,13 @@ try {
  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.89.0');
  const client=createClient('https://jncvvbaaazwrjklaxzts.supabase.co','sb_publishable_yMW55RrzHiYe9kR-9uG-tQ_Rjccs6nL',{auth:{storage:{getItem(k){return sessionStorage.getItem(k)??localStorage.getItem(k)},setItem(k,v){const persistent=el('remember-login')?.checked||!!localStorage.getItem('chatlens-remember-email');const target=persistent?localStorage:sessionStorage,other=persistent?sessionStorage:localStorage;target.setItem(k,v);other.removeItem(k)},removeItem(k){sessionStorage.removeItem(k);localStorage.removeItem(k)}}}});
  const form=el('account-form'), logout=el('account-logout');const remember=el('remember-login');try{const saved=localStorage.getItem('chatlens-remember-email');if(saved){el('account-email').value=saved;remember.checked=true}}catch{}remember.onchange=()=>{if(!remember.checked)try{localStorage.removeItem('chatlens-remember-email')}catch{}};
+ const passwordValid=p=>/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{6,8}$/.test(p);
+ const passwordRule="Password must contain 6–8 characters, using uppercase and lowercase letters and at least one number. No spaces or special characters.";
+ const field=el('account-password'),hint=el('password-check');
+ field.addEventListener('input',()=>{hint.hidden=!field.value;hint.textContent=passwordValid(field.value)?'Meets new-account password requirements.':'New account: '+passwordRule;});
  const reset=document.createElement('form');
  reset.hidden=true;
- reset.innerHTML='<label>New password <input type="password" id="new-password" autocomplete="new-password" minlength="8" required></label><label>Confirm new password <input type="password" id="confirm-password" autocomplete="new-password" minlength="8" required></label><button type="submit">Reset password</button>';
+ reset.innerHTML='<label>New password <input type="password" id="new-password" autocomplete="new-password" minlength="6" maxlength="8" required aria-describedby="reset-password-rule"></label><label>Confirm new password <input type="password" id="confirm-password" autocomplete="new-password" minlength="6" maxlength="8" required></label><small id="reset-password-rule">Password must contain 6–8 characters, using uppercase and lowercase letters and at least one number. No spaces or special characters.</small><button type="submit">Reset password</button>';
  logout.before(reset);
  const forgot=document.createElement('button');
  forgot.type='button';forgot.className='forgot-link';forgot.textContent='Forgot password?';form.append(forgot);
@@ -145,6 +149,7 @@ try {
  reset.addEventListener('submit',async e=>{
   e.preventDefault();
   const p=el('new-password').value;
+  if(!passwordValid(p)){status(passwordRule);return;}
   if(p!==el('confirm-password').value){status('Passwords do not match.');return;}
   const b=reset.querySelector('button');b.disabled=true;
   try{
@@ -203,6 +208,7 @@ try {
   e.preventDefault();
   const signup=e.submitter?.value==='signup';
   const email=el('account-email').value.trim(),password=el('account-password').value;
+  if(signup&&!passwordValid(password)){status(passwordRule);return;}
   const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
   try {
    try{if(remember.checked)localStorage.setItem('chatlens-remember-email',email);else localStorage.removeItem('chatlens-remember-email')}catch{}
