@@ -447,4 +447,34 @@ body .report-controls details:not([open]) .export-actions{display:none!important
 body .saved-report-card{display:grid;gap:8px;border:1px solid var(--border, #9995);padding:12px;border-radius:14px;overflow-wrap:anywhere}
 body .saved-report-card button{width:100%;margin:0!important}
 body .saved-report-card p{margin:0!important}
+</style><style id="v48-responsive-controls">
+@media screen{
+body .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body .top .brand-lockup{flex:1 1 190px;min-width:0}
+body .brand-lockup .brand{min-width:0;overflow-wrap:anywhere}
+body .top #refresh-app{width:44px;height:44px;flex:0 0 44px;transform:none}
+body .top #theme{flex:0 1 auto;min-height:44px;max-width:100%;white-space:normal}
+body .unified-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+body .unified-nav button{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:48px;height:auto;padding:12px 10px;overflow-wrap:anywhere;text-align:center;margin:0!important}
+body .unified-nav button svg,body button .nav-icon{flex:0 0 20px;width:20px;height:20px;position:static}
+body .unified-nav button:last-child{grid-column:1/-1}
+body .share-actions,body .account-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;align-items:start}
+body .share-actions button,body .account-actions button{width:100%;min-width:0;min-height:44px;height:auto;white-space:normal;margin:0!important;overflow-wrap:anywhere}
+body .password-wrap{position:relative;min-width:0}
+body .password-wrap input{box-sizing:border-box;width:100%;padding-right:56px!important}
+body .password-wrap #show-password{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;padding:0!important;margin:0!important;background:transparent!important}
+body .password-wrap #show-password svg{display:block;width:22px;height:22px;flex:none}
+body .tabs{display:flex;flex-wrap:wrap;gap:8px!important;align-items:center}
+body .tabs button{min-width:0;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;margin:0!important}
+body .report-controls{align-items:start!important;gap:10px!important}
+body .report-controls .export-menu>summary{display:flex!important;justify-content:space-between;align-items:center;gap:8px;background:var(--accent-strong)!important;color:white!important;min-height:44px}
+body .report-controls .export-menu>summary::after{flex:none;margin-left:auto}
+body .report-controls .export-actions{margin-top:8px}
+body .report-controls .export-actions button{white-space:normal;overflow-wrap:anywhere}
+body .card,body .account-panel,body .panel{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+body select,body textarea,body input:not([type=checkbox]):not([type=radio]){max-width:100%;box-sizing:border-box}
+body .upload{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:center}
+}
+@media screen and (max-width:380px){body .unified-nav,body .share-actions,body #account .account-actions{grid-template-columns:minmax(0,1fr)!important}body .top .brand-lockup{flex-basis:100%}body .unified-nav button{justify-content:flex-start}}
+@media print{body .report-controls{display:none!important}}
 </style></body><script>if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(console.warn);</script></html>
