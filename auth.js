@@ -110,7 +110,7 @@ try {
  note(account,el('account-email-display').textContent);
  const name=document.createElement('input');name.maxLength=100;name.placeholder='Display name';name.setAttribute('aria-label','Display name');account.append(name);
  client.auth.getUser().then(({data})=>{if(owner===accountUser&&name.isConnected)name.value=data.user?.user_metadata?.display_name||''}).catch(()=>{});
- const feedback=note(account,'');action(account,'Save display name',async()=>{if(owner!==accountUser||recovery)return;try{const {error}=await client.auth.updateUser({data:{display_name:name.value.trim()}});if(error)throw error;feedback.textContent='Display name saved.';if(owner===accountUser&&el('home-welcome'))el('home-welcome').textContent=name.value.trim()?'Welcome, '+name.value.trim():'Welcome back!'}catch{feedback.textContent='Unable to save display name.'}});
+ const feedback=note(account,'');action(account,'Save display name',async()=>{if(owner!==accountUser||recovery)return;try{const {error}=await client.auth.updateUser({data:{display_name:name.value.trim()}});if(error)throw error;feedback.textContent='Display name saved.';if(owner===accountUser){welcomeName=name.value.trim();refreshWelcome()}}catch{feedback.textContent='Unable to save display name.'}});
  const security=section('Password & security');note(security,'Send a secure password reset link to your registered email. Two-factor authentication is not yet available.');
  action(security,'Send password reset link',async()=>{if(owner!==accountUser||recovery)return;const email=el('account-email-display').textContent;try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo});if(error)throw error;alert('Password reset link requested. Check your email.')}catch{alert('Unable to request a reset link.')}});
  note(security,'Sign out of all sessions if you suspect another person has access. Existing access tokens may remain valid until expiry.');
@@ -194,8 +194,12 @@ try {
  window.chatlensAnalysisOwner=()=>recovery?null:accountUser;
  window.chatlensCanAnalyse=()=>!!accountUser&&!recovery;
  window.chatlensConsumeAnalysis=async()=>{const user=accountUser;if(!user||recovery)throw Error('Sign in to analyse your chat.');if(await window.chatlensOwnerPreview()){if(user!==accountUser||recovery)throw Error('Account changed.');await refreshQuota();return 0;}const {data,error}=await client.rpc('chatlens_consume_analysis');if(error)throw Error('Unable to verify analysis allowance. Try again later.');if(user!==accountUser||recovery)throw Error('Account changed. Sign in again.');await refreshQuota();if(data===-1)throw Error('Your three free analyses are used. Detailed Analysis is not available yet.');if(!Number.isInteger(data)||data<0||data>2)throw Error('Invalid allowance response.');return data;};
+ const greetingForHour=h=>h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ let welcomeName='',welcomeActive=false;
+ function refreshWelcome(){const welcome=el('home-welcome');if(!welcome)return;welcome.hidden=!welcomeActive;welcome.textContent=welcomeActive?greetingForHour(new Date().getHours())+(welcomeName?', '+welcomeName:'!'):'';}
+ setInterval(refreshWelcome,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWelcome()});
  function render(session){
-  const welcome=el('home-welcome');if(welcome){const name=session?.user?.user_metadata?.display_name;welcome.hidden=!session||recovery;welcome.textContent=welcome.hidden?'':typeof name==='string'&&name.trim()?'Welcome, '+name.trim():'Welcome back!';}
+  const name=session?.user?.user_metadata?.display_name;welcomeName=typeof name==='string'?name.trim():'';welcomeActive=!!session&&!recovery;refreshWelcome();
 
   form.hidden=!!session||recovery; logout.hidden=!session||recovery; reset.hidden=!session||!recovery;
   const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}accountUser=nextUser;if(el('context-type'))el('context-type').value=window.chatlensReportPrefs().context;window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
