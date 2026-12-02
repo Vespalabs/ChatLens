@@ -1,27 +1,27 @@
 workflows:
-  chatlens-ios-simulator:
-    name: ChatLens iOS - First Simulator Build
-    instance_type: mac_mini_m2
+  chatlens-android-debug:
+    name: ChatLens Android - First APK Build
+    instance_type: linux_x2
     max_build_duration: 30
     environment:
-      xcode: latest
       node: 22
+      java: 21
     scripts:
-      - name: Install Capacitor and prepare local web assets
+      - name: Install Capacitor and prepare Android
         script: |
           cd "$CM_BUILD_DIR/mobile"
           npm install --no-audit --no-fund
           npm run build
-          npx cap add ios --packagemanager SPM
-          npx cap sync ios
-      - name: Compile unsigned iOS simulator application
+          npx cap add android
+          npx cap sync android
+      - name: Compile debug APK
         script: |
-          cd "$CM_BUILD_DIR/mobile"
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$CM_BUILD_DIR/build/ios" CODE_SIGNING_ALLOWED=NO build
-      - name: Package simulator artifact
+          cd "$CM_BUILD_DIR/mobile/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Collect APK
         script: |
           mkdir -p "$CM_BUILD_DIR/artifacts"
-          cd "$CM_BUILD_DIR/build/ios/Build/Products/Debug-iphonesimulator"
-          ditto -c -k --keepParent App.app "$CM_BUILD_DIR/artifacts/ChatLens-simulator.zip"
+          cp "$CM_BUILD_DIR/mobile/android/app/build/outputs/apk/debug/app-debug.apk" "$CM_BUILD_DIR/artifacts/ChatLens-debug.apk"
     artifacts:
-      - artifacts/ChatLens-simulator.zip
+      - artifacts/ChatLens-debug.apk
