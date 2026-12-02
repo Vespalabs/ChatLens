@@ -326,7 +326,7 @@ block('A note before you go','heading');block('This report describes patterns in
 const saveReport=document.createElement('button');saveReport.type='button';saveReport.textContent='Save to My Reports';pdfButton.after(saveReport);const toolbar=document.createElement('div');toolbar.className='report-toolbar';const menu=document.createElement('details');menu.className='export-menu';const summary=document.createElement('summary');summary.textContent='Export report';menu.append(summary);const actions=document.createElement('div');actions.className='export-actions';$('print').before(toolbar);toolbar.parentElement.classList.add('report-controls');toolbar.append(menu);menu.append(actions);toolbar.after(saveReport);for(const [button,label] of [[pdfButton,'Download PDF'],[shareButton,'Share PDF'],[$('print'),'Print / Save PDF'],[$('share-report'),'Share text summary'],[$('download-report-text'),'Download text']]){button.textContent=label;actions.append(button);button.addEventListener('click',()=>menu.open=false)};saveReport.onclick=()=>{try{window.dispatchEvent(new CustomEvent('chatlens-save-report',{detail:{file:reportPDF(),snapshot:{context:contextType,participants:names,from:day(msgs[0].t),to:day(msgs.at(-1).t),messages:msgs.length,activeDays:days.size,people:stats.map(s=>({name:s.n,messages:s.m.length,starts:s.starts,reply:median(s.replies)}))},notify:message=>{$('status').textContent=message;saveReport.textContent=message.startsWith('Saved')?'Saved to My Reports':'Save to My Reports';}}}));}catch(e){$('status').textContent='Unable to save report.';}};
 pdfButton.onclick=()=>{const url=URL.createObjectURL(reportPDF());const a=document.createElement('a');a.href=url;a.download='ChatLens-'+names.join('-').replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80)+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};shareButton.onclick=async()=>{const note=prompt('Edit your message. The PDF contains private conversation insights; share only with permission.','Here is my ChatLens report.');if(note===null)return;const file=reportPDF();try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:'ChatLens report',text:note});else pdfButton.click()}catch(e){if(e.name!=='AbortError')pdfButton.click()}};$('print').onclick=()=>{out.querySelectorAll('details').forEach(x=>x.open=true);window.print()};enableComparison();$('status').textContent='Detailed analysis complete.';
 }catch(err){if($('consent').checked&&$('file').files[0]===f)$('status').textContent=err.message;}};
-</script><script type="module" src="./auth.js?v=reports48b"></script><style id="chatlens-time-palette">
+</script><script type="module" src="./auth.js?v=dashboard48d"></script><style id="chatlens-time-palette">
 :root{color-scheme:light dark}
 body{background:var(--bg)!important;color:var(--text)!important;transition:background-color 1.2s ease,color 1.2s ease}
 body h1:not(.hero h1){background:none!important;color:var(--text)!important}
@@ -477,4 +477,27 @@ body .upload{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wr
 }
 @media screen and (max-width:380px){body .unified-nav,body .share-actions,body #account .account-actions{grid-template-columns:minmax(0,1fr)!important}body .top .brand-lockup{flex-basis:100%}body .unified-nav button{justify-content:flex-start}}
 @media print{body .report-controls{display:none!important}}
+</style><style id="v48-dashboard-spacing">
+@media screen{
+body #account #account-logout:not([hidden]){display:block!important;width:100%;box-sizing:border-box;margin:18px 0 0!important;min-height:46px;background:transparent!important;color:var(--text)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+body #account .account-panel{gap:12px!important;align-items:start}
+body #account .account-panel>p{margin:0!important;line-height:1.55}
+body #account .account-panel>button{margin:0!important}
+body #account .account-panel .beta-survey{display:grid;gap:12px;min-width:0}
+body #account .account-panel .beta-survey button{width:100%;margin:0!important;justify-self:stretch}
+body #account .account-panel .beta-survey p:empty{display:none}
+body #account .account-panel .danger-action{background:transparent!important;color:var(--text)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+body #account .payment-record{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:14px;min-width:0}
+body #account .payment-record p{margin:0!important}
+body #account .payment-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+body #account .payment-amount{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+body #account .payment-status{font-size:.75rem;font-weight:600;padding:4px 8px;border:1px solid var(--line);border-radius:8px}
+body #account .payment-meta{font-size:.85rem;color:var(--muted)}
+body #account .payment-field{display:grid;gap:3px;font-size:.85rem}
+body #account .payment-field small{font-weight:600}
+body #account .payment-id{overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:.78rem}
+body #account .payment-details{margin:0!important;padding:8px 0 0!important}
+body #account .payment-details summary{font-size:.85rem;cursor:pointer}
+body #account .payment-details[open]{display:grid;gap:8px}
+}
 </style></body><script>if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(console.warn);</script></html>
