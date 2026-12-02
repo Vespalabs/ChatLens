@@ -24,6 +24,9 @@ try {
  logout.before(dashboard);
  const tabs=dashboard.querySelector('select'),panel=dashboard.querySelector('.account-panel');
  let accountUser=null,activeTab='Overview';
+ const prefKey=()=> 'chatlens-prefs:'+accountUser;
+ window.chatlensReportPrefs=()=>{try{const p=JSON.parse(localStorage.getItem(prefKey())||'{}');return {context:p.context||'Auto-detect conversation',astrology:p.astrology!==false}}catch{return {context:'Auto-detect conversation',astrology:true}}};
+ function savePrefs(p){if(!accountUser||recovery)return false;try{localStorage.setItem(prefKey(),JSON.stringify({...window.chatlensReportPrefs(),...p}));return true}catch{return false}}
  const storageKey=()=> 'chatlens-reports:'+accountUser;
  const readReports=()=>{try{return JSON.parse(localStorage.getItem(storageKey())||'[]')}catch{return []}};
  const encode=b=>{let x='';for(const v of new Uint8Array(b))x+=String.fromCharCode(v);return btoa(x)};
@@ -92,13 +95,30 @@ try {
    const loading=p('Loading your tickets…');
    setTimeout(async()=>{try{const {data,error}=await client.from('chatlens_support').select('id,subject,category,status,admin_reply,created_at').eq('user_id',user).order('created_at',{ascending:false}).limit(50);if(!loading.isConnected||accountUser!==user)return;if(error)throw error;loading.textContent=data.length?'Your support tickets':'No support tickets yet.';for(const t of data){p(t.subject+' · '+t.status+' · '+new Date(t.created_at).toLocaleString());if(t.admin_reply)p('Support reply: '+t.admin_reply);}}catch{if(loading.isConnected)loading.textContent='Unable to load tickets.';}},0);}
   if(activeTab==='Security'){p('Connection: '+(location.protocol==='https:'?'HTTPS':'Not HTTPS'));p('Chat analysis stays on your device. New saved reports use AES-256-GCM with a passphrase. Older reports may be unencrypted.');p('Downloaded and shared PDFs are not encrypted. Account MFA and self-service account deletion are not yet enabled.');button('Request account deletion',()=>{activeTab='Help & Support';drawAccount();p('Choose privacy and request account deletion. Do not include passwords.');}).classList.add('danger-action');}if(activeTab==='Settings'){
- const label=document.createElement('label'),select=document.createElement('select');
- label.className='account-switch';label.textContent='Colour theme on this device';
- for(const name of ["Automatic (local time)","Terracotta","Slate Blue","Berry","Midnight Violet"])select.add(new Option(name,name));
- select.value=window.chatlensTheme?.get()||select.options[0].value;
- select.onchange=()=>{if(!window.chatlensTheme?.set(select.value))p('Theme applied for this visit. Browser storage is unavailable.');};
- label.append(select);panel.append(label);
- p('Use Forgot password on the sign-in screen to reset your password.');button('Delete all saved reports on this device',()=>{if(confirm('Delete your saved reports from this browser?')){try{localStorage.removeItem(storageKey());drawAccount()}catch{p('Unable to delete reports.')}}}).classList.add('danger-action');}
+ const owner=accountUser;
+ const section=(title)=>{const d=document.createElement('details');d.className='settings-section';const s=document.createElement('summary');s.textContent=title;d.append(s);panel.append(d);return d};
+ const note=(parent,t)=>{const x=document.createElement('p');x.textContent=t;parent.append(x);return x};
+ const action=(parent,t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;parent.append(b);return b};
+ const choice=(parent,label,values,value,onchange)=>{const l=document.createElement('label'),s=document.createElement('select');l.textContent=label;for(const [name,v] of values)s.add(new Option(name,v));s.value=value;s.onchange=()=>onchange(s.value);l.append(s);parent.append(l);return s};
+ const prefs=window.chatlensReportPrefs();
+ const account=section('Account & profile');account.open=true;
+ note(account,el('account-email-display').textContent);
+ const name=document.createElement('input');name.maxLength=100;name.placeholder='Display name';name.setAttribute('aria-label','Display name');account.append(name);
+ client.auth.getUser().then(({data})=>{if(owner===accountUser&&name.isConnected)name.value=data.user?.user_metadata?.display_name||''}).catch(()=>{});
+ const feedback=note(account,'');action(account,'Save display name',async()=>{if(owner!==accountUser||recovery)return;try{const {error}=await client.auth.updateUser({data:{display_name:name.value.trim()}});if(error)throw error;feedback.textContent='Display name saved.'}catch{feedback.textContent='Unable to save display name.'}});
+ const security=section('Password & security');note(security,'Send a secure password reset link to your registered email. Two-factor authentication is not yet available.');
+ action(security,'Send password reset link',async()=>{if(owner!==accountUser||recovery)return;const email=el('account-email-display').textContent;try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo});if(error)throw error;alert('Password reset link requested. Check your email.')}catch{alert('Unable to request a reset link.')}});
+ note(security,'Sign out of all sessions if you suspect another person has access. Existing access tokens may remain valid until expiry.');
+ action(security,'Sign out of all sessions',async()=>{if(owner!==accountUser||!confirm('Sign out of all devices?'))return;try{const {error}=await client.auth.signOut({scope:'global'});if(error)throw error;render(null)}catch{alert('Unable to sign out of all sessions.')}});
+ const appearance=section('Appearance');choice(appearance,'Colour theme',["Automatic (local time)","Terracotta","Slate Blue","Berry","Midnight Violet"].map(x=>[x,x]),window.chatlensTheme?.get()||'Automatic (local time)',v=>{if(!window.chatlensTheme?.set(v))note(appearance,'Theme applied for this visit only.')});
+ const analysis=section('Analysis & report preferences');choice(analysis,'Default conversation type',[['Automatic','Auto-detect conversation'],['Personal','Personal / relationship'],['Romantic','Couple / romantic relationship'],['Work','Professional'],['Family','Family'],['Friends','Friendship']],prefs.context,v=>{if(savePrefs({context:v}))el('context-type').value=v;else alert('Unable to save preference.')});
+ choice(analysis,'Optional astrology (Personal and Romantic only)',[['Show','on'],['Hide','off']],prefs.astrology?'on':'off',v=>{if(!savePrefs({astrology:v==='on'}))alert('Unable to save preference.')});note(analysis,'Preferences apply to new analyses. Report language: English. Additional languages and PDF styles are not yet available.');
+ const storage=section('Reports & storage');const records=readReports();note(storage,records.length+' saved report'+(records.length===1?'':'s')+' · approximately '+(new Blob([JSON.stringify(records)]).size/1048576).toFixed(2)+' MB of report data on this browser.');note(storage,'Reports are encrypted with your own passphrase. Downloaded PDFs are not encrypted. Lost passphrases cannot be recovered.');
+ action(storage,'Manage saved reports',()=>{activeTab='My Reports';drawAccount()});
+ action(storage,'Delete all saved reports on this device',()=>{if(owner!==accountUser||!confirm('Permanently delete all saved reports from this browser?'))return;try{localStorage.removeItem(storageKey());drawAccount()}catch{alert('Unable to delete reports.')}}).classList.add('danger-action');
+ const privacy=section('Data & privacy');note(privacy,'Request a copy of your account data or account deletion through support. This beta does not yet provide automated account exports or deletion.');action(privacy,'Request account data export',()=>{activeTab='Help & Support';drawAccount();const fields=panel.querySelectorAll('input,select,textarea');if(fields.length>=3){fields[0].value='Account data export request';fields[1].value='privacy';fields[2].value='Please provide a copy of my account data.'}});action(privacy,'Request account deletion',()=>{activeTab='Help & Support';drawAccount();const fields=panel.querySelectorAll('input,select,textarea');if(fields.length>=3){fields[0].value='Account deletion request';fields[1].value='privacy';fields[2].value='Please delete my account and associated data.'}}).classList.add('danger-action');
+ const about=section('About ChatLens');note(about,'Beta V48 · Evergrow Global Solutions Private Limited');note(about,'Chat analysis is performed locally. Contact support for technical questions.');
+ }
  }
  for(const name of ['Overview','My Reports','Beta Feedback','Help & Support','Payment History','Settings','Security']){
    tabs.add(new Option(name,name));
@@ -168,7 +188,7 @@ try {
  window.chatlensConsumeAnalysis=async()=>{const user=accountUser;if(!user||recovery)throw Error('Sign in to analyse your chat.');if(await window.chatlensOwnerPreview()){if(user!==accountUser||recovery)throw Error('Account changed.');await refreshQuota();return 0;}const {data,error}=await client.rpc('chatlens_consume_analysis');if(error)throw Error('Unable to verify analysis allowance. Try again later.');if(user!==accountUser||recovery)throw Error('Account changed. Sign in again.');await refreshQuota();if(data===-1)throw Error('Your three free analyses are used. Detailed Analysis is not available yet.');if(!Number.isInteger(data)||data<0||data>2)throw Error('Invalid allowance response.');return data;};
  function render(session){
   form.hidden=!!session||recovery; logout.hidden=!session||recovery; reset.hidden=!session||!recovery;
-  const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}accountUser=nextUser;window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
+  const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}accountUser=nextUser;if(el('context-type'))el('context-type').value=window.chatlensReportPrefs().context;window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
   showPlan(recovery?null:session);
   if(recovery&&session){status('Enter and confirm your new password.');return;}
   el('account-email-display').textContent=session?.user?.email||'';
