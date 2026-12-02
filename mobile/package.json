@@ -8,11 +8,14 @@
   "scripts": {
     "build": "node prepare-web.mjs",
     "ios:add": "npm run build && cap add ios",
-    "ios:sync": "npm run build && cap sync ios"
+    "ios:sync": "npm run build && cap sync ios",
+    "android:add": "npm run build && cap add android",
+    "android:sync": "npm run build && cap sync android"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
-    "@capacitor/ios": "^8.0.0"
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/android": "^8.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0"
