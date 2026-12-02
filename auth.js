@@ -7,7 +7,7 @@ try {
  const passwordValid=p=>/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{6,8}$/.test(p);
  const passwordRule="Password must contain 6–8 characters, using uppercase and lowercase letters and at least one number. No spaces or special characters.";
  const field=el('account-password'),hint=el('password-check');
- field.addEventListener('input',()=>{hint.hidden=!field.value;hint.textContent=passwordValid(field.value)?'Meets new-account password requirements.':'New account: '+passwordRule;});
+ field.addEventListener('input',()=>{if(!hint)return;hint.hidden=!field.value;hint.textContent=passwordValid(field.value)?'Meets new-account password requirements.':'New account: '+passwordRule;});
  const reset=document.createElement('form');
  reset.hidden=true;
  reset.innerHTML='<label>New password <input type="password" id="new-password" autocomplete="new-password" minlength="6" maxlength="8" required aria-describedby="reset-password-rule"></label><label>Confirm new password <input type="password" id="confirm-password" autocomplete="new-password" minlength="6" maxlength="8" required></label><small id="reset-password-rule">Password must contain 6–8 characters, using uppercase and lowercase letters and at least one number. No spaces or special characters.</small><button type="submit">Reset password</button>';
@@ -207,22 +207,27 @@ try {
  if(error) throw error;
  render(data.session);
 
- form.addEventListener('submit',async e=>{
-  e.preventDefault();
-  const signup=e.submitter?.value==='signup';
+ let authBusy=false;
+ const formStatus=msg=>{status(msg);const target=el('registration-status');if(target){target.hidden=!msg;target.textContent=msg;}};
+ async function authenticate(signup){
+  if(authBusy)return;
+  if(!form.reportValidity())return;
+  formStatus('');
   const email=el('account-email').value.trim(),password=el('account-password').value;
-  if(signup&&!passwordValid(password)){status(passwordRule);return;}
-  const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+  if(signup&&!passwordValid(password)){formStatus(passwordRule);return;}
+  const buttons=form.querySelectorAll('button');authBusy=true;buttons.forEach(b=>b.disabled=true);formStatus(signup?'Creating account…':'Signing in…');
   try {
    try{if(remember.checked)localStorage.setItem('chatlens-remember-email',email);else localStorage.removeItem('chatlens-remember-email')}catch{}
    const result=signup?await client.auth.signUp({email,password,options:{emailRedirectTo:'https://vespalabs.github.io/ChatLens/'}}):await client.auth.signInWithPassword({email,password});
    if(result.error) throw result.error;
    el('account-password').value='';
-   if(signup&&!result.data.session)status('Check your email for a confirmation link.');
+   if(signup&&!result.data.session)formStatus('Check your email for a confirmation link. If you already registered, sign in or reset your password. Check spam if needed.');
    else render(result.data.session);
-  }catch(err){status(err.message||'Authentication failed. Try again.');}
-  finally{buttons.forEach(b=>b.disabled=false);}
- });
+  }catch(err){formStatus(err.message||'Authentication failed. Try again.');}
+  finally{authBusy=false;buttons.forEach(b=>b.disabled=false);}
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();void authenticate(false);});
+ const createAccount=el('create-account')||form.querySelector('button[value=signup]');if(createAccount){createAccount.type='button';createAccount.addEventListener('click',()=>void authenticate(true));}
  logout.addEventListener('click',async()=>{try{const {error}=await client.auth.signOut();if(error)throw error;render(null);}catch(err){status(err.message||'Sign out failed.');}});
 }catch{status('Account service unavailable. Sign in is required for analysis.');}
 
