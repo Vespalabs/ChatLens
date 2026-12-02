@@ -7,7 +7,7 @@ try {
  const passwordValid=p=>/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{6,8}$/.test(p);
  const passwordRule="Password must contain 6–8 characters, using uppercase and lowercase letters and at least one number. No spaces or special characters.";
  const field=el('account-password'),hint=el('password-check');
- field.addEventListener('input',()=>{if(!hint)return;hint.hidden=!field.value;hint.textContent=passwordValid(field.value)?'Meets new-account password requirements.':'New account: '+passwordRule;});
+ if(hint)hint.hidden=true;
  const reset=document.createElement('form');
  reset.hidden=true;
  reset.innerHTML='<label>New password <input type="password" id="new-password" autocomplete="new-password" minlength="6" maxlength="8" required aria-describedby="reset-password-rule"></label><label>Confirm new password <input type="password" id="confirm-password" autocomplete="new-password" minlength="6" maxlength="8" required></label><small id="reset-password-rule">Password must contain 6–8 characters, using uppercase and lowercase letters and at least one number. No spaces or special characters.</small><button type="submit">Reset password</button>';
@@ -201,14 +201,15 @@ try {
  function render(session){
   const name=session?.user?.user_metadata?.display_name;welcomeName=typeof name==='string'?name.trim():'';welcomeActive=!!session&&!recovery;refreshWelcome();
 
-  form.hidden=!!session||recovery; logout.hidden=!session||recovery; reset.hidden=!session||!recovery;
+  form.hidden=!!session||recovery||signupMode;el('signup-form').hidden=!!session||recovery||!signupMode; logout.hidden=!session||recovery; reset.hidden=!session||!recovery;
   const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}accountUser=nextUser;if(el('context-type'))el('context-type').value=window.chatlensReportPrefs().context;window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
   showPlan(recovery?null:session);
   if(recovery&&session){status('Enter and confirm your new password.');return;}
   el('account-email-display').textContent=session?.user?.email||'';
-  el('account').querySelector('h2').textContent=session?'Your dashboard':'Sign in';status('');
+  el('account').querySelector('h2').textContent=session?'Your dashboard':signupMode?'Create account':'Sign in';status('');
  }
- client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')recovery=true;if(event==='SIGNED_OUT')recovery=false;render(session);});
+ let signupMode=false;
+ client.auth.onAuthStateChange((event,session)=>{if(session)signupMode=false;if(event==='PASSWORD_RECOVERY')recovery=true;if(event==='SIGNED_OUT')recovery=false;render(session);});
  const {data,error}=await client.auth.getSession();
  if(error) throw error;
  render(data.session);
@@ -233,7 +234,13 @@ try {
   finally{authBusy=false;buttons.forEach(b=>b.disabled=false);}
  }
  form.addEventListener('submit',e=>{e.preventDefault();void authenticate(false);});
- const createAccount=el('create-account')||form.querySelector('button[value=signup]');if(createAccount){createAccount.type='button';createAccount.addEventListener('click',()=>void authenticate(true));}
+ const signupForm=el('signup-form'),signupStatus=msg=>{const s=el('signup-status');s.hidden=!msg;s.textContent=msg;};
+ function switchAuthMode(on){signupMode=on;form.hidden=on;signupForm.hidden=!on;el('account').querySelector('h2').textContent=on?'Create account':'Sign in';formStatus('');signupStatus('');if(on)el('signup-email').value=el('account-email').value;else el('account-email').value=el('signup-email').value;}
+ const createAccount=el('create-account');createAccount.addEventListener('click',e=>{e.preventDefault();switchAuthMode(true)});
+ el('back-to-login').addEventListener('click',()=>switchAuthMode(false));
+ el('signup-show').addEventListener('change',e=>{for(const id of ['signup-password','signup-confirm'])el(id).type=e.target.checked?'text':'password'});
+ signupForm.addEventListener('submit',async e=>{e.preventDefault();if(authBusy||!signupForm.reportValidity())return;const password=el('signup-password').value,email=el('signup-email').value.trim(),name=el('signup-name').value.trim();if(!name){signupStatus('Enter your full name.');return}if(!passwordValid(password)){signupStatus(passwordRule);return}if(password!==el('signup-confirm').value){signupStatus('Passwords do not match.');return}authBusy=true;const buttons=signupForm.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);signupStatus('Creating account…');try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:'https://vespalabs.github.io/ChatLens/'}});if(error)throw error;el('signup-password').value='';el('signup-confirm').value='';if(data.session){signupMode=false;render(data.session)}else signupStatus('Check your inbox and spam folder for a confirmation email. Confirm your email, then sign in. If you already have an account, use Sign in or Forgot password.');}catch(err){signupStatus(err.message||'Unable to register. Try again.');}finally{authBusy=false;buttons.forEach(b=>b.disabled=false)}});
+
  logout.addEventListener('click',async()=>{try{const {error}=await client.auth.signOut();if(error)throw error;render(null);}catch(err){status(err.message||'Sign out failed.');}});
 }catch{status('Account service unavailable. Sign in is required for analysis.');}
 
