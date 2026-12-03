@@ -1,3 +1,5 @@
+import {mountDailyReport} from './founder-daily.js';
+import {collectBilling,printInvoice} from './gst-billing.js';
 const el=id=>document.getElementById(id);
 const status=msg=>el('account-status').textContent=msg;
 try {
@@ -118,6 +120,8 @@ function drawAccount(){
   const p=t=>{const x=document.createElement('p');x.textContent=t;panel.append(x);return x};
   const button=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;panel.append(b);return b};
   if(activeTab==='Founder Console'){const owner=accountUser;
+   const daily=document.createElement('section');daily.className='saved-report-card';panel.append(daily);mountDailyReport(daily,client,()=>accountUser===owner&&!recovery&&activeTab==='Founder Console');
+   const gstBox=document.createElement('section');gstBox.className='saved-report-card';panel.append(gstBox);const heading=document.createElement('h3');heading.textContent='Monthly GST sales';gstBox.append(heading);const gstNote=document.createElement('p');gstNote.textContent='Loading…';gstBox.append(gstNote);void client.rpc('chatlens_founder_gst_summary').then(({data,error})=>{if(!gstBox.isConnected||accountUser!==owner||recovery)return;gstNote.textContent=error?'GST totals unavailable.':data?.length?'Verified invoiced sales only. Refund adjustments require separate review.':'No issued invoices yet.';for(const row of data||[]){const line=document.createElement('p');const rupees=n=>'₹'+(Number(n)/100).toFixed(2);line.textContent=row.month+' · '+row.invoice_count+' invoices · Taxable '+rupees(row.taxable_paise)+' · CGST '+rupees(row.cgst_paise)+' · SGST '+rupees(row.sgst_paise)+' · IGST '+rupees(row.igst_paise)+' · Total '+rupees(row.total_paise);gstBox.append(line);}});
    const aiBox=document.createElement('section');aiBox.className='saved-report-card';panel.append(aiBox);
    const aiText=(text,tag='p')=>{const e=document.createElement(tag);e.textContent=text;aiBox.append(e);return e};
    aiText('ChatLens AI — powered by Groq','h3');
@@ -201,7 +205,7 @@ function drawAccount(){
   }
   if(activeTab==='Payment History'){
    p('Payment history · Test transactions are not real charges.');const user=accountUser;const loading=p('Loading transactions…');
-   setTimeout(async()=>{try{const {data:previous,error}=await client.from('chatlens_payments').select('razorpay_order_id,razorpay_payment_id,amount,currency,status,test_mode,created_at').eq('user_id',user).order('created_at',{ascending:false}).limit(100);if(!loading.isConnected||accountUser!==user)return;if(error)throw error;const packs=await client.from('chatlens_pack_orders').select('id,payment_id,amount_paise,status,created_at').eq('user_id',user).order('created_at',{ascending:false}).limit(100);if(!loading.isConnected||accountUser!==user)return;if(packs.error)throw packs.error;const data=[...previous,...packs.data.map(p=>({...p,razorpay_order_id:p.id,razorpay_payment_id:p.payment_id,amount:p.amount_paise,currency:'INR'}))].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));loading.textContent=data.length?data.length+' recent transaction'+(data.length===1?'':'s'):'No transactions yet.';for(const item of data){const box=document.createElement('article');box.className='payment-record';const header=document.createElement('div');header.className='payment-header';const amount=document.createElement('span');amount.className='payment-amount';try{amount.textContent=new Intl.NumberFormat('en-IN',{style:'currency',currency:item.currency||'INR'}).format(item.amount/100)}catch{amount.textContent=(item.amount/100).toFixed(2)+' '+item.currency}const state=document.createElement('span');state.className='payment-status';state.textContent=({paid:'Paid',created:'Order created',failed:'Failed',refunded:'Refunded',pending:'Pending'})[item.status]||String(item.status||'Unknown');header.append(amount,state);box.append(header);const meta=document.createElement('p');meta.className='payment-meta';meta.textContent=new Date(item.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})+' · '+(item.test_mode?'TEST — no charge':'LIVE');box.append(meta);const field=(label,value)=>{const row=document.createElement('div');row.className='payment-field';const title=document.createElement('small');title.textContent=label;const id=document.createElement('span');id.className='payment-id';id.textContent=value||'Not assigned';row.append(title,id);return row};box.append(field(item.razorpay_payment_id?'Payment ID':'Order ID',item.razorpay_payment_id||item.razorpay_order_id));if(item.razorpay_payment_id&&item.razorpay_order_id){const details=document.createElement('details');details.className='payment-details';const summary=document.createElement('summary');summary.textContent='Transaction details';details.append(summary,field('Order ID',item.razorpay_order_id));box.append(details)}panel.append(box);}}catch{if(loading.isConnected)loading.textContent='Unable to load transactions. Try again later.';}},0);
+   setTimeout(async()=>{try{const {data:previous,error}=await client.from('chatlens_payments').select('razorpay_order_id,razorpay_payment_id,amount,currency,status,test_mode,created_at').eq('user_id',user).order('created_at',{ascending:false}).limit(100);if(!loading.isConnected||accountUser!==user)return;if(error)throw error;const packs=await client.from('chatlens_pack_orders').select('id,payment_id,amount_paise,status,created_at').eq('user_id',user).order('created_at',{ascending:false}).limit(100);if(!loading.isConnected||accountUser!==user)return;if(packs.error)throw packs.error;const invoices=await client.from('chatlens_tax_invoices').select('*').eq('user_id',user).limit(100);if(!loading.isConnected||accountUser!==user)return;if(invoices.error)throw invoices.error;const byInvoice=new Map(invoices.data.map(i=>[i.order_id,i]));const data=[...previous,...packs.data.map(p=>({...p,razorpay_order_id:p.id,razorpay_payment_id:p.payment_id,amount:p.amount_paise,currency:'INR'}))].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));loading.textContent=data.length?data.length+' recent transaction'+(data.length===1?'':'s'):'No transactions yet.';for(const item of data){const box=document.createElement('article');box.className='payment-record';const header=document.createElement('div');header.className='payment-header';const amount=document.createElement('span');amount.className='payment-amount';try{amount.textContent=new Intl.NumberFormat('en-IN',{style:'currency',currency:item.currency||'INR'}).format(item.amount/100)}catch{amount.textContent=(item.amount/100).toFixed(2)+' '+item.currency}const state=document.createElement('span');state.className='payment-status';state.textContent=({paid:'Paid',created:'Order created',failed:'Failed',refunded:'Refunded',pending:'Pending'})[item.status]||String(item.status||'Unknown');header.append(amount,state);box.append(header);const meta=document.createElement('p');meta.className='payment-meta';meta.textContent=new Date(item.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})+' · '+(item.test_mode?'TEST — no charge':'LIVE');box.append(meta);const field=(label,value)=>{const row=document.createElement('div');row.className='payment-field';const title=document.createElement('small');title.textContent=label;const id=document.createElement('span');id.className='payment-id';id.textContent=value||'Not assigned';row.append(title,id);return row};box.append(field(item.razorpay_payment_id?'Payment ID':'Order ID',item.razorpay_payment_id||item.razorpay_order_id));if(item.razorpay_payment_id&&item.razorpay_order_id){const details=document.createElement('details');details.className='payment-details';const summary=document.createElement('summary');summary.textContent='Transaction details';details.append(summary,field('Order ID',item.razorpay_order_id));box.append(details)}const invoice=byInvoice.get(item.id);if(invoice){const ib=document.createElement('button');ib.type='button';ib.textContent='Tax invoice · Print / Save PDF';ib.onclick=()=>{if(accountUser===user&&!recovery)printInvoice(invoice)};box.append(ib);}panel.append(box);}}catch{if(loading.isConnected)loading.textContent='Unable to load transactions. Try again later.';}},0);
   }
   if(activeTab==='Help & Support'){p('File upload: export WhatsApp without media, accept privacy consent, and choose TXT or ZIP. If ZIP fails, extract it in Files first.');p('PDF: use Download PDF or Share PDF after analysis.');p('Billing: three Detailed Reports cost ₹249.');p('Do not include private chats, passwords or payment secrets in support requests.');
    const user=accountUser;
@@ -251,7 +255,7 @@ function drawAccount(){
   const pass=await reportPassphrase('Protect your report',true);if(!pass||accountUser!==user||recovery)return;
   try{const encrypted=await encryptReport(e.detail.file,pass);if(accountUser!==user)return;const snapshot=e.detail.snapshot?await encryptReport(new Blob([JSON.stringify(e.detail.snapshot)]),pass):null;if(accountUser!==user||recovery)return;const records=readReports();records.unshift({id:crypto.randomUUID(),date:Date.now(),...encrypted,snapshot});localStorage.setItem(storageKey(),JSON.stringify(records));activeTab='My Reports';drawAccount();notify('Saved to My Reports on this device.');dashboard.scrollIntoView({behavior:'smooth'});}catch{notify('Unable to save report. Browser storage may be full.');}
  });
- const redirectTo='https://compactchatlens.apper.so/v48/index.html';
+ const redirectTo=new URL('./index.html',location.href).href;
  forgot.addEventListener('click',async()=>{
   const field=el('account-email');
   if(!field.reportValidity()){field.focus();status('Enter your account email to receive a password reset link.');return;}
@@ -305,9 +309,17 @@ function drawAccount(){
      return !permission.error&&permission.data===true&&accountUser===owner&&!recovery;
    }catch{return false;}
  };
- window.chatlensRunAI=async payload=>{
-   if(!accountUser||recovery||!(await window.chatlensOwnerPreview()))throw Error('Founder access required');
+ window.chatlensHasComplimentaryAccess=async()=>{
    const owner=accountUser;
+   if(!owner||recovery)return false;
+   try{const {data,error}=await client.rpc('chatlens_has_complimentary_access');return !error&&data===true&&owner===accountUser&&!recovery;}catch{return false;}
+ };
+ window.chatlensRunAI=async payload=>{
+   const owner=accountUser;
+   if(!owner||recovery)throw Error('Sign in required');
+   const founder=await window.chatlensOwnerPreview();
+   if(!founder&&(payload.tier!=='detailed'||!payload.report_key||!(await window.chatlensHasComplimentaryAccess())))throw Error('Detailed AI access unavailable');
+   if(owner!==accountUser||recovery)throw Error('Account changed.');
    const {data,error}=await client.functions.invoke('chatlens-ai-analysis',{body:payload});
    if(owner!==accountUser||recovery)throw Error('AI analysis unavailable. Account changed.');
    if(error){let reason='';try{const body=await error.context?.json();reason=body?.reason||''}catch{};throw Error((reason==='rate_limit'||error.context?.status===429)?'Groq usage limit reached. Please wait before trying again. Local statistics remain available.':reason==='provider_rejected'?'AI provider could not complete the request. Local statistics are shown.':'AI analysis unavailable. Local statistics are shown.');}
@@ -316,8 +328,8 @@ function drawAccount(){
  };
  window.chatlensAnalysisOwner=()=>recovery?null:accountUser;
  window.chatlensCanAnalyse=()=>!!accountUser&&!recovery;
-async function packCheckout(client,action){
-  const {data,error}=await client.functions.invoke('chatlens-three-report-checkout',{body:{action}});
+async function packCheckout(client,action,billing){
+  const {data,error}=await client.functions.invoke('chatlens-three-report-checkout',{body:{action,billing}});
   if(error||!data)throw Error('Checkout could not be reached. Please try again.');
   if(!data.live)return 'Razorpay checkout is awaiting merchant activation.';
   if(data.paid)return 'Payment confirmed. Your report credits are available.';
@@ -338,14 +350,14 @@ async function packCheckout(client,action){
    void refreshQuota();
  };
  const buyPack=el('buy-detailed-pack'),packStatus=el('pack-status');
+ const paymentPauseNote='Purchases are unavailable in this Android test build. Existing credits remain available.';
  buyPack.disabled=true;
  buyPack.onclick=null;
- const paymentPauseNote='Payments temporarily unavailable while verification is completed.';
  packStatus.textContent=paymentPauseNote;
  async function syncPack(){
-   const owner=accountUser;if(!owner||recovery)return;
-   try{const note=await packCheckout(client,'sync');if(owner===accountUser){packStatus.textContent=note.startsWith('Payment confirmed')?note:paymentPauseNote;void refreshQuota();if(note.startsWith('Payment confirmed'))window.chatlensResetReportSetup?.();}}
-   catch{if(owner===accountUser)packStatus.textContent=paymentPauseNote;}
+   buyPack.disabled=true;
+   packStatus.textContent=paymentPauseNote;
+   if(accountUser&&!recovery)void refreshQuota();
  }
  window.addEventListener('focus',syncPack);
  window.chatlensConsumeAnalysis=async()=>{const user=accountUser;if(!user||recovery)throw Error('Sign in to analyse your chat.');if(await window.chatlensOwnerPreview()){if(user!==accountUser||recovery)throw Error('Account changed.');await refreshQuota();return 0;}const {data,error}=await client.rpc('chatlens_consume_analysis');if(error)throw Error('Unable to verify analysis allowance. Try again later.');if(user!==accountUser||recovery)throw Error('Account changed. Sign in again.');await refreshQuota();if(data===-1)throw Error('Your free analyses are used. Choose Detailed if you have credits, or open Plans & benefits.');if(!Number.isInteger(data)||data<0||data>2)throw Error('Invalid allowance response.');return data;};
@@ -357,7 +369,7 @@ async function packCheckout(client,action){
   const name=session?.user?.user_metadata?.display_name;welcomeName=typeof name==='string'?name.trim():'';welcomeActive=!!session&&!recovery;refreshWelcome();
 
   form.hidden=!!session||recovery||signupMode;el('signup-form').hidden=!!session||recovery||!signupMode; logout.hidden=!session||recovery; reset.hidden=!session||!recovery;
-  const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}const accountChanged=accountUser!==nextUser;accountUser=nextUser;if(accountChanged){packStatus.textContent=paymentPauseNote;if(accountUser)setTimeout(syncPack,0);window.chatlensResetReportSetup?.();}else window.chatlensSyncReportSetup?.();window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
+  const nextUser=session?.user?.id||null;if(accountUser!==nextUser){activeTab='Overview';adminButton.remove();el('out')?.replaceChildren();if(el('file'))el('file').value='';if(el('file-info'))el('file-info').textContent='';if(el('status'))el('status').textContent='';}const accountChanged=accountUser!==nextUser;accountUser=nextUser;if(accountChanged){buyPack.disabled=true;packStatus.textContent=paymentPauseNote;if(accountUser)setTimeout(syncPack,0);window.chatlensResetReportSetup?.();}else window.chatlensSyncReportSetup?.();window.refreshWeekly?.(recovery?null:accountUser);for(const box of document.querySelectorAll('#price-question [role=status], #weekly-box span[role=status]'))box.textContent='';drawAccount();setTimeout(()=>{void refreshQuota();void refreshAdmin()},0);
   showPlan(recovery?null:session);
   if(recovery&&session){status('Enter and confirm your new password.');return;}
   el('account-email-display').textContent=session?.user?.email||'';

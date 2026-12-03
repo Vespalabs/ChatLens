@@ -6,7 +6,7 @@ const root = path.dirname(here);
 const output = path.join(here, 'www');
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-const assets = ['register.html','auth.js','manifest.webmanifest','chatlens-icon-192.png','chatlens-icon-512.png','chatlens-icon.svg','chatlens-logo-round.png','chatlens-logo-backup-outline.png','chatlens-logo-backup-spark.png'];
+const assets = ['register.html','auth.js','gst-billing.js','founder-daily.js','manifest.webmanifest','chatlens-icon-192.png','chatlens-icon-512.png','chatlens-icon.svg','chatlens-logo-round.png','chatlens-logo-backup-outline.png','chatlens-logo-backup-spark.png'];
 for (const asset of assets) await copyFile(path.join(root, asset), path.join(output, asset));
 // Bundle the Android snapshot without any hosted checkout links.
 let html = await readFile(path.join(root, 'index.html'), 'utf8');
