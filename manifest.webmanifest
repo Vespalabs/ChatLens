@@ -8,14 +8,22 @@
   "theme_color": "#101322",
   "icons": [
     {
-      "src": "chatlens-icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
+      "src": "./chatlens-icon-192.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "chatlens-icon-512.png",
+      "src": "./chatlens-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./chatlens-icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
